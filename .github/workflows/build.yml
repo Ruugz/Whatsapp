@@ -9,21 +9,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Extract WAInside.zip
         run: |
+          ls -la
+          test -f WAInside.zip || { echo "ERROR: WAInside.zip tidak ada di root repo"; exit 1; }
           mkdir -p _src
           unzip -q -o WAInside.zip -d _src
           SETTINGS=$(find _src -name settings.gradle | head -1)
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+          test -n "$SETTINGS" || { echo "ERROR: settings.gradle tidak ada di zip"; find _src | head -50; exit 1; }
+          DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          find "$DIR" -maxdepth 6 -type f | head -50
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -31,7 +37,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
